@@ -1,0 +1,182 @@
+"""Exercise a released ANI-RSS JAR twice using a temporary config and a local OpenList fixture."""
+import argparse
+import base64
+import hashlib
+import json
+import os
+import shutil
+import socket
+import subprocess
+import tempfile
+import threading
+import time
+import zipfile
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.request import Request, urlopen
+
+
+class OpenList(BaseHTTPRequestHandler):
+    files = {'/anime/.ani-rss-openlist-old': ['01.mkv'], '/anime/Archive': []}
+    submissions = []
+    unexpected = []
+
+    def log_message(self, *args):
+        pass
+
+    def do_POST(self):
+        payload = self.rfile.read(int(self.headers.get('Content-Length', 0)))
+        data = {}
+        if self.path == '/api/me':
+            assert self.headers.get('Authorization') == 'local-test'
+        elif self.path == '/api/fs/list':
+            names = self.files.get(json.loads(payload)['path'], [])
+            data = {'content': [{'name': name, 'size': 100, 'is_dir': False} for name in names]}
+        elif self.path == '/api/fs/batch_rename':
+            op = json.loads(payload)
+            change, = op['rename_objects']
+            names = self.files[op['src_dir']]
+            names.remove(change['src_name'])
+            names.append(change['new_name'])
+        elif self.path == '/api/fs/move':
+            op = json.loads(payload)
+            name, = op['names']
+            self.files[op['src_dir']].remove(name)
+            self.files[op['dst_dir']].append(name)
+        elif self.path.startswith('/api/task/offline_download/info?tid='):
+            data = {'id': self.path.split('=')[-1], 'state': 1, 'progress': 42, 'total_bytes': 100}
+        elif self.path == '/api/fs/add_offline_download':
+            job = json.loads(payload)
+            if job['tool'] == '123Pan':
+                self.files[job['path']] = ['01.mkv']
+            self.submissions.append(job)
+            data = {'tasks': [{'id': 'collection'}]}
+        elif self.path in ('/api/task/offline_download/done', '/api/task/offline_download/undone'):
+            data = []
+        elif self.path != '/api/fs/mkdir':
+            self.unexpected.append(self.path)
+            self.send_error(404)
+            return
+        response = json.dumps({'code': 200, 'data': data}).encode()
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Content-Length', str(len(response)))
+        self.end_headers()
+        self.wfile.write(response)
+
+    do_GET = do_POST
+
+
+def exercise(directory, host, extended, attempt):
+    with socket.socket() as sock:
+        sock.bind(('127.0.0.1', 0))
+        port = sock.getsockname()[1]
+    headers = {'Content-Type': 'application/json'}
+
+    def post(path, body=None):
+        request = Request(f'http://127.0.0.1:{port}/api/{path}', json.dumps(body).encode(), headers)
+        with urlopen(request, timeout=10) as response:
+            result = json.load(response)
+        assert result['code'] == 200, (path, result.get('message'))
+        return result.get('data')
+
+    log = directory / 'host.log'
+    with log.open('w') as output:
+        process = subprocess.Popen(['java', '-jar', host, '--server.address=127.0.0.1', f'--server.port={port}'],
+                                   cwd=directory, env=dict(os.environ, CONFIG=str(directory / 'config')),
+                                   stdout=output, stderr=subprocess.STDOUT)
+    try:
+        for _ in range(150):
+            if '下载工具 OpenList' in log.read_text():
+                break
+            if process.poll() is not None:
+                raise RuntimeError('Host exited during startup')
+            time.sleep(.2)
+        assert '注册下载器插件 OpenList' in log.read_text()
+        headers['Authorization'] = post('login', {'username': 'admin', 'password': hashlib.md5(b'admin').hexdigest()})
+        assert post('downloadTools').count('OpenList') == 1
+        config = post('config')
+        assert config['downloadToolType'] == 'OpenList'
+        post('downloadLoginTest', config)
+        tasks = {task['id']: task for task in post('torrentsInfos')}
+        assert tasks['active']['progress'] == 42, tasks
+        assert tasks['archive']['progress'] == 100, tasks
+        assert OpenList.files['/anime/Archive'] == ['Test E01.mkv']
+        if extended:
+            assert tasks['active']['startTime'] == 1000000
+            assert post('downloadPlugins')['OpenList']['params']['fields'][0]['key'] == 'provider'
+            if attempt == 0:
+                assert config['downloadPluginParams']['OpenList']['provider'] == '123Pan'
+                config['downloadPluginParams']['OpenList']['provider'] = 'PikPak'
+                post('setConfig', config)
+                torrent = b'd4:infod6:lengthi100e4:name6:01.mkv6:pieces20:00000000000000000000ee'
+                post('startCollection', {'torrent': base64.b64encode(torrent).decode(), 'ani': {
+                    'title': 'Test', 'subgroup': 'Test', 'season': 1, 'offset': 0, 'ova': True,
+                    'customDownloadPathTemplate': '/anime/Test', 'match': [], 'exclude': [], 'globalExclude': False}})
+            else:
+                assert config['downloadPluginParams']['OpenList']['provider'] == 'PikPak'
+                assert 'collection' in tasks
+                assert post('deleteDownloadTasks', ['active'])['deleted'] == ['active']
+                assert {t['id'] for t in post('torrentsInfos')} == {'archive', 'collection'}
+            assert [job['tool'] for job in OpenList.submissions] == ['PikPak']
+        assert not OpenList.unexpected, OpenList.unexpected
+        print('PASS', 'extended' if extended else 'stock', 'restart' if attempt else 'first launch')
+    except Exception:
+        for line in log.read_text().splitlines():
+            if 'ERROR' in line or 'Exception' in line or 'Error:' in line:
+                print(line[:240])
+        raise
+    finally:
+        process.terminate()
+        process.wait(timeout=30)
+
+
+def submit_ordinary(host, plugin, directory, port):
+    with zipfile.ZipFile(host) as jar:
+        for entry in jar.namelist():
+            if entry.startswith(('BOOT-INF/classes/', 'BOOT-INF/lib/')):
+                jar.extract(entry, directory)
+    # MavenUtils uses the project version outside Spring.
+    (directory / 'pom.xml').write_text('<project><version>4.0.2</version></project>')
+    classpath = os.pathsep.join(['BOOT-INF/classes', 'BOOT-INF/lib/*', str(plugin.resolve())])
+    source = Path(__file__).resolve().with_name('Ordinary.java')
+    subprocess.run(['java', '-cp', classpath, str(source), f'http://127.0.0.1:{port}'],
+                   env=dict(os.environ, CONFIG=str(directory / 'fixture')), cwd=directory, check=True, timeout=30)
+    (directory / 'pom.xml').unlink()
+    assert [job['tool'] for job in OpenList.submissions] == ['123Pan']
+    assert OpenList.files['/anime/Archive'] == ['Test E01.mkv']
+    OpenList.files['/anime/Archive'].clear()
+    OpenList.submissions.clear()
+    print('PASS ordinary submission, rename, move and verification')
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('host', type=Path)
+    parser.add_argument('--plugin', type=Path, help='Omit to test the extended host with bundled plugin')
+    args = parser.parse_args()
+    with tempfile.TemporaryDirectory(dir='/tmp') as temp, ThreadingHTTPServer(('127.0.0.1', 0), OpenList) as api:
+        threading.Thread(target=api.serve_forever, daemon=True).start()
+        config = Path(temp) / 'config'
+        (config / 'cache').mkdir(parents=True)
+        if args.plugin:
+            submit_ordinary(args.host, args.plugin, Path(temp), api.server_port)
+            (config / 'plugins').mkdir()
+            shutil.copy(args.plugin, config / 'plugins/ani-rss-plugin-openlist.jar')
+        (config / 'config.v2.json').write_text(json.dumps({
+            'downloadToolType': 'OpenList' if args.plugin else 'Alist', 'provider': '123Pan',
+            'downloadToolHost': f'http://127.0.0.1:{api.server_port}', 'downloadToolPassword': 'local-test',
+            'downloadToolUsername': '115 Open', 'downloadPathTemplate': '/anime/${title}', 'delete': False}))
+        (config / 'cache/openlist-tasks.json').write_text(json.dumps([{
+            'id': 'active', 'hash': 'abc', 'name': 'Episode', 'savePath': '/anime/Test',
+            'stagingPath': '/anime/Test/.ani-rss-openlist-test', 'submittedAt': 1000000}, {
+            'id': 'archive', 'hash': 'def', 'name': 'Test E01', 'savePath': '/anime/Archive',
+            'stagingPath': '/anime/.ani-rss-openlist-old', 'submittedAt': 1000000,
+            'ordinaryFiles': [{'source': '01.mkv', 'target': 'Test E01.mkv', 'length': 100}]}]))
+        for attempt in range(2):
+            exercise(Path(temp), args.host.resolve(), not args.plugin, attempt)
+        api.shutdown()
+
+
+if __name__ == '__main__':
+    main()

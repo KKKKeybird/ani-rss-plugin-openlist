@@ -1,0 +1,19 @@
+name: Verify OpenList plugin
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  stock:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Build against the official binary and exercise the plugin
+        env:
+          ANI_JAR: /tmp/ani-rss.jar
+        run: |
+          ./build.sh
+          python3 tests/smoke.py "$ANI_JAR" --plugin /tmp/ani-rss-plugin-openlist.jar

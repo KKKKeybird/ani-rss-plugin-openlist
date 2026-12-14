@@ -1,0 +1,69 @@
+{
+  "id": "ani-rss-plugin-openlist",
+  "name": "OpenList",
+  "author": "KKKKeybird",
+  "description": "OpenList 离线下载、云端整理、任务恢复与文件校验。官方版在用户名栏填写 Driver，密码栏填写 Token。",
+  "owner": "KKKKeybird",
+  "repo": "ani-rss-plugin-openlist",
+  "version": "1.0.0",
+  "filename": "ani-rss-plugin-openlist.jar",
+  "minVersion": "4.0.2",
+  "homepage": "https://github.com/KKKKeybird/ani-rss-plugin-openlist",
+  "type": "download",
+  "tags": [
+    "下载器"
+  ],
+  "params": {
+    "tokenOnly": true,
+    "hint": "请配置保存位置，并在 OpenList 设置中配置临时目录。支持的离线服务取决于所选 Driver。",
+    "collectionHint": "OpenList 将下载完整种子，完成后按预览筛选、重命名并归档。排除文件保留在暂存目录，任务进度请在下载列表查看。",
+    "fields": [
+      {
+        "key": "provider",
+        "label": "Driver",
+        "type": "select",
+        "default": "115 Open",
+        "options": [
+          {
+            "label": "115 开放平台",
+            "value": "115 Open"
+          },
+          {
+            "label": "115 网盘",
+            "value": "115 Cloud"
+          },
+          {
+            "label": "123 开放平台",
+            "value": "123 Open"
+          },
+          {
+            "label": "123 网盘",
+            "value": "123Pan"
+          },
+          {
+            "label": "迅雷",
+            "value": "Thunder"
+          },
+          {
+            "label": "PikPak",
+            "value": "PikPak"
+          }
+        ]
+      },
+      {
+        "key": "timeout",
+        "label": "离线超时（分钟）",
+        "type": "number",
+        "default": 60,
+        "min": 1
+      },
+      {
+        "key": "retries",
+        "label": "重试次数（-1 为持续重试）",
+        "type": "number",
+        "default": 5,
+        "min": -1
+      }
+    ]
+  }
+}

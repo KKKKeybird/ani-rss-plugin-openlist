@@ -1,0 +1,29 @@
+# ANI-RSS OpenList 下载器插件
+
+从 [ani-rss-openlist](https://github.com/KKKKeybird/ani-rss-openlist) 拆出的外部下载器。基于 [ANI-RSS](https://github.com/wushuo894/ani-rss) v4.0.2 开发，沿用 GPL-2.0 许可。
+
+## 在官方版安装
+
+1. 从 [Releases](https://github.com/KKKKeybird/ani-rss-plugin-openlist/releases) 下载 `ani-rss-plugin-openlist.jar`，在「设置 → 插件」上传并重启。也可将 JAR 放进配置目录的 `plugins/`，同一插件只保留一份。
+2. 在「下载设置」选择 OpenList，访问地址填写服务根地址，密码框填写 OpenList Token。官方版的**用户名框填写离线 Driver**，留空使用 `115 Open`。其他常用值为 `115 Cloud`、`123 Open`、`123Pan`、`Thunder` 和 `PikPak`。
+3. 配置云盘保存路径和 OpenList 临时目录，测试连接并保存。默认离线超时 60 分钟，重试 5 次。可在 Java 启动参数 `-jar` 之前设置 `-Dopenlist.timeout=120 -Dopenlist.retries=8`，重试填 `-1` 表示持续重试至超时。
+
+普通下载按单视频种子规划，附带字幕一起归档。插件只管理 ANI-RSS 提交的任务。云端任务状态、重命名和移动计划保存在配置目录的 `cache/openlist-tasks.json`。完整校验依赖种子元数据，只有磁力链接时可能无法确认文件完整性。
+
+## 从旧版迁移
+
+需要独立合集、失败任务批量清理、完成通知回执或 Alist 自动迁移时，请使用 [OpenList 增强版](https://github.com/KKKKeybird/ani-rss-openlist)，该版本首次运行自动安装插件。保留整个配置目录、种子缓存和暂存目录。增强版在下载设置中单独显示 Driver、超时和重试。
+
+官方 v4.0.2 将合集入口限定为 qBittorrent，插件会保留并跳过原有合集记录。切换到官方版前先在增强版完成合集任务，备份配置目录，使用副本并在启动前放好插件。将旧 `downloadToolType` 的 `Alist` 改为 `OpenList`，将 `provider` 的值填入 `downloadToolUsername`，超时和重试按上文设置。两个实例应分开使用配置目录。卸载插件前先切换下载器。
+
+## 构建和验证
+
+在 JDK 25、Python 3、curl、unzip 和 shasum 环境下运行以下命令。构建脚本校验官方 JAR 和 Lombok 的 SHA-256，编译输出仅含插件类和清单。可通过 `ANI_JAR`、`LOMBOK_JAR` 指定已下载的文件。
+
+```sh
+export ANI_JAR=/tmp/ani-rss.jar
+./build.sh
+python3 tests/smoke.py "$ANI_JAR" --plugin /tmp/ani-rss-plugin-openlist.jar
+```
+
+测试使用本机模拟 OpenList，验证普通下载提交、重命名、移动、任务进度和重启恢复。验证增强版时运行 `python3 tests/smoke.py /path/to/extended/ani-rss.jar`，额外覆盖首次安装、旧配置迁移、动态参数、合集及保留文件删除。原有业务回归保留在增强版仓库并针对同一发布 JAR 运行。
