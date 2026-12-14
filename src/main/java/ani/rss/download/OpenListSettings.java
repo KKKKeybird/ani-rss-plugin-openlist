@@ -5,24 +5,46 @@ import ani.rss.entity.torrent.TorrentsInfo;
 import cn.hutool.core.util.ReflectUtil;
 import cn.hutool.core.util.StrUtil;
 
+import java.util.HashMap;
 import java.util.Map;
 
-/** Stock hosts expose three connection fields. Extended hosts provide per-plugin settings. */
-record OpenListSettings(String provider, int timeout, long retries) {
+record OpenListSettings(String host, String token, String provider, int timeout, long retries) {
     static OpenListSettings from(Config config) {
-        if (ReflectUtil.hasField(Config.class, "downloadPluginParams")
-                && ReflectUtil.getFieldValue(config, "downloadPluginParams") instanceof Map<?, ?> plugins
-                && plugins.get("OpenList") instanceof Map<?, ?> values) {
-            return new OpenListSettings((String) values.get("provider"),
-                    number(values.get("timeout"), 60).intValue(), number(values.get("retries"), 5).longValue());
-        }
+        Map<?, ?> values = pluginParams(config);
+        Map<?, ?> previous = values.get("OpenList") instanceof Map<?, ?> openList ? openList : Map.of();
+        // The enhanced 4.0.2 host groups fields by downloader. Stock 4.0.3 uses one shared map.
+        String legacyProvider = config.getDownloadToolUsername();
+        int legacyTimeout = Integer.getInteger("openlist.timeout", 60);
+        long legacyRetries = Long.getLong("openlist.retries", 5L);
         if (ReflectUtil.hasField(Config.class, "openListDownloadTimeout")) {
-            return new OpenListSettings((String) ReflectUtil.getFieldValue(config, "provider"),
-                    number(ReflectUtil.getFieldValue(config, "openListDownloadTimeout"), 60).intValue(),
-                    number(ReflectUtil.getFieldValue(config, "openListDownloadRetryNumber"), 5).longValue());
+            legacyProvider = (String) ReflectUtil.getFieldValue(config, "provider");
+            legacyTimeout = number(ReflectUtil.getFieldValue(config, "openListDownloadTimeout"), legacyTimeout).intValue();
+            legacyRetries = number(ReflectUtil.getFieldValue(config, "openListDownloadRetryNumber"), legacyRetries).longValue();
         }
-        return new OpenListSettings(StrUtil.blankToDefault(config.getDownloadToolUsername(), "115 Open"),
-                Integer.getInteger("openlist.timeout", 60), Long.getLong("openlist.retries", 5L));
+        Map<?, ?> fields = values;
+        if (!previous.isEmpty()) {
+            Map<Object, Object> merged = new HashMap<>(previous);
+            merged.putAll(values);
+            fields = merged;
+        }
+        String host = string(fields, "openlistHost", config.getDownloadToolHost());
+        String token = string(fields, "openlistToken", config.getDownloadToolPassword());
+        String provider = string(fields, "openlistProvider", string(previous, "provider", legacyProvider));
+        int timeout = number(fields.get("openlistTimeout"), number(previous.get("timeout"), legacyTimeout)).intValue();
+        long retries = number(fields.get("openlistRetries"), number(previous.get("retries"), legacyRetries)).longValue();
+        return new OpenListSettings(host, token, StrUtil.blankToDefault(provider, "115 Open"), timeout, retries);
+    }
+
+    private static Map<?, ?> pluginParams(Config config) {
+        if (ReflectUtil.hasField(Config.class, "downloadPluginParams")
+                && ReflectUtil.getFieldValue(config, "downloadPluginParams") instanceof Map<?, ?> params) {
+            return params;
+        }
+        return Map.of();
+    }
+
+    private static String string(Map<?, ?> values, String key, String fallback) {
+        return values.get(key) instanceof String text ? StrUtil.blankToDefault(text, fallback) : fallback;
     }
 
     private static Number number(Object value, Number fallback) {

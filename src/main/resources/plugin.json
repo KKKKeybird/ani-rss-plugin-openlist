@@ -2,10 +2,10 @@
   "id": "ani-rss-plugin-openlist",
   "name": "OpenList",
   "author": "KKKKeybird",
-  "description": "OpenList 离线下载、云端整理、任务恢复与文件校验。官方版在用户名栏填写 Driver，密码栏填写 Token。",
+  "description": "OpenList 离线下载、云端整理、任务恢复与文件校验。",
   "owner": "KKKKeybird",
   "repo": "ani-rss-plugin-openlist",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "filename": "ani-rss-plugin-openlist.jar",
   "minVersion": "4.0.2",
   "homepage": "https://github.com/KKKKeybird/ani-rss-plugin-openlist",
@@ -19,10 +19,23 @@
     "collectionHint": "OpenList 将下载完整种子，完成后按预览筛选、重命名并归档。排除文件保留在暂存目录，任务进度请在下载列表查看。",
     "fields": [
       {
-        "key": "provider",
-        "label": "Driver",
+        "key": "openlistHost",
+        "label": "OpenList 地址",
+        "type": "input",
+        "required": true,
+        "placeholder": "https://openlist.example.com"
+      },
+      {
+        "key": "openlistToken",
+        "label": "OpenList Token",
+        "type": "password",
+        "required": true
+      },
+      {
+        "key": "openlistProvider",
+        "label": "离线下载工具",
         "type": "select",
-        "default": "115 Open",
+        "desc": "未设置时沿用旧配置，新安装默认使用 115 开放平台。",
         "options": [
           {
             "label": "115 开放平台",
@@ -51,17 +64,17 @@
         ]
       },
       {
-        "key": "timeout",
+        "key": "openlistTimeout",
         "label": "离线超时（分钟）",
         "type": "number",
-        "default": 60,
+        "desc": "默认 60 分钟。",
         "min": 1
       },
       {
-        "key": "retries",
-        "label": "重试次数（-1 为持续重试）",
+        "key": "openlistRetries",
+        "label": "离线任务重试次数（-1 为持续重试）",
         "type": "number",
-        "default": 5,
+        "desc": "默认重试 5 次。",
         "min": -1
       }
     ]

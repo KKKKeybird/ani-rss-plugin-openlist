@@ -6,6 +6,7 @@ import ani.rss.util.other.ConfigUtil;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 
 /** Invoke the official download API with an artificial, single-file torrent. */
 class Ordinary {
@@ -14,6 +15,13 @@ class Ordinary {
         config.setDownloadToolType("OpenList").setDownloadToolUsername("123Pan")
                 .setDownloadToolHost(args[0]).setDownloadToolPassword("local-test")
                 .setRename(true).setDownloadPathTemplate("/anime/${title}");
+        if (Boolean.parseBoolean(args[1])) {
+            config.setDownloadToolHost("http://127.0.0.1:1").setDownloadToolPassword("obsolete-token")
+                    .setDownloadToolUsername("obsolete-provider");
+            config.getClass().getMethod("setDownloadPluginParams", Map.class).invoke(config,
+                    Map.of("openlistHost", args[0], "openlistToken", "local-test", "openlistProvider", "123Pan",
+                            "openlistTimeout", 120, "openlistRetries", 0));
+        }
         var downloader = (BaseDownload) Class.forName("ani.rss.download.OpenList").getConstructor().newInstance();
         var torrent = Files.writeString(Path.of("episode.torrent"),
                 "d4:infod6:lengthi100e4:name6:01.mkv6:pieces20:00000000000000000000ee");

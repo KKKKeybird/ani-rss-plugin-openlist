@@ -38,12 +38,12 @@ public class OpenList implements BaseDownload {
     private final OpenListUtil openListUtil = OpenListUtil.getInstance(new OpenListConfig() {
         @Override
         public String getServer() {
-            return CONFIG.getDownloadToolHost();
+            return OpenListSettings.from(CONFIG).host();
         }
 
         @Override
         public String getApiKey() {
-            return CONFIG.getDownloadToolPassword();
+            return OpenListSettings.from(CONFIG).token();
         }
     });
     private final OpenListTaskStore taskStore = new OpenListTaskStore(
@@ -52,16 +52,15 @@ public class OpenList implements BaseDownload {
 
     @Override
     public Boolean login(Boolean test, Config config) {
-        String host = config.getDownloadToolHost();
-        String password = config.getDownloadToolPassword();
+        OpenListSettings settings = OpenListSettings.from(config);
+        String host = settings.host();
+        String password = settings.token();
         if (StrUtil.isBlank(host) || StrUtil.isBlank(password)) {
             log.warn("OpenList 未配置完成");
             return false;
         }
         String downloadPath = config.getDownloadPathTemplate();
         Assert.notBlank(downloadPath, "未设置下载位置");
-        String provider = OpenListSettings.from(config).provider();
-        Assert.notBlank(provider, "请选择 Driver");
         try {
             return OpenListUtil.getInstance(host, password).test();
         } catch (Exception e) {

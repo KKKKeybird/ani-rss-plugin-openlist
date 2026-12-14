@@ -67,7 +67,7 @@ class OpenList(BaseHTTPRequestHandler):
     do_GET = do_POST
 
 
-def exercise(directory, host, extended, attempt):
+def exercise(directory, host, openlist_url, extended, dynamic, attempt):
     with socket.socket() as sock:
         sock.bind(('127.0.0.1', 0))
         port = sock.getsockname()[1]
@@ -102,6 +102,20 @@ def exercise(directory, host, extended, attempt):
         assert tasks['active']['progress'] == 42, tasks
         assert tasks['archive']['progress'] == 100, tasks
         assert OpenList.files['/anime/Archive'] == ['Test E01.mkv']
+        if dynamic:
+            plugin_info, = [entry for entry in post('downloadPlugins') if entry['id'] == 'OpenList']
+            assert [field['key'] for field in plugin_info['params']['fields']] == [
+                'openlistHost', 'openlistToken', 'openlistProvider', 'openlistTimeout', 'openlistRetries']
+            fields = {'openlistHost': openlist_url, 'openlistToken': 'local-test',
+                      'openlistProvider': '123Pan', 'openlistTimeout': 120, 'openlistRetries': 0}
+            if attempt == 0:
+                config['downloadPluginParams'] = fields
+                config['downloadToolHost'] = 'http://127.0.0.1:1'
+                config['downloadToolPassword'] = 'obsolete-token'
+                post('downloadLoginTest', config)
+                post('setConfig', config)
+            else:
+                assert config['downloadPluginParams'] == fields
         if extended:
             assert tasks['active']['startTime'] == 1000000
             assert post('downloadPlugins')['OpenList']['params']['fields'][0]['key'] == 'provider'
@@ -131,7 +145,7 @@ def exercise(directory, host, extended, attempt):
         process.wait(timeout=30)
 
 
-def submit_ordinary(host, plugin, directory, port):
+def submit_ordinary(host, plugin, directory, port, dynamic):
     with zipfile.ZipFile(host) as jar:
         for entry in jar.namelist():
             if entry.startswith(('BOOT-INF/classes/', 'BOOT-INF/lib/')):
@@ -140,7 +154,7 @@ def submit_ordinary(host, plugin, directory, port):
     (directory / 'pom.xml').write_text('<project><version>4.0.2</version></project>')
     classpath = os.pathsep.join(['BOOT-INF/classes', 'BOOT-INF/lib/*', str(plugin.resolve())])
     source = Path(__file__).resolve().with_name('Ordinary.java')
-    subprocess.run(['java', '-cp', classpath, str(source), f'http://127.0.0.1:{port}'],
+    subprocess.run(['java', '-cp', classpath, str(source), f'http://127.0.0.1:{port}', str(dynamic).lower()],
                    env=dict(os.environ, CONFIG=str(directory / 'fixture')), cwd=directory, check=True, timeout=30)
     (directory / 'pom.xml').unlink()
     assert [job['tool'] for job in OpenList.submissions] == ['123Pan']
@@ -154,18 +168,20 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('host', type=Path)
     parser.add_argument('--plugin', type=Path, help='Omit to test the extended host with bundled plugin')
+    parser.add_argument('--dynamic', action='store_true', help='Exercise the stock v4.0.3 dynamic form')
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(dir='/tmp') as temp, ThreadingHTTPServer(('127.0.0.1', 0), OpenList) as api:
+        openlist_url = f'http://127.0.0.1:{api.server_port}'
         threading.Thread(target=api.serve_forever, daemon=True).start()
         config = Path(temp) / 'config'
         (config / 'cache').mkdir(parents=True)
         if args.plugin:
-            submit_ordinary(args.host, args.plugin, Path(temp), api.server_port)
+            submit_ordinary(args.host, args.plugin, Path(temp), api.server_port, args.dynamic)
             (config / 'plugins').mkdir()
             shutil.copy(args.plugin, config / 'plugins/ani-rss-plugin-openlist.jar')
         (config / 'config.v2.json').write_text(json.dumps({
             'downloadToolType': 'OpenList' if args.plugin else 'Alist', 'provider': '123Pan',
-            'downloadToolHost': f'http://127.0.0.1:{api.server_port}', 'downloadToolPassword': 'local-test',
+            'downloadToolHost': openlist_url, 'downloadToolPassword': 'local-test',
             'downloadToolUsername': '115 Open', 'downloadPathTemplate': '/anime/${title}', 'delete': False}))
         (config / 'cache/openlist-tasks.json').write_text(json.dumps([{
             'id': 'active', 'hash': 'abc', 'name': 'Episode', 'savePath': '/anime/Test',
@@ -174,7 +190,7 @@ def main():
             'stagingPath': '/anime/.ani-rss-openlist-old', 'submittedAt': 1000000,
             'ordinaryFiles': [{'source': '01.mkv', 'target': 'Test E01.mkv', 'length': 100}]}]))
         for attempt in range(2):
-            exercise(Path(temp), args.host.resolve(), not args.plugin, attempt)
+            exercise(Path(temp), args.host.resolve(), openlist_url, not args.plugin, args.dynamic, attempt)
         api.shutdown()
 
 
