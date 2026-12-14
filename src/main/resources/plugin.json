@@ -5,7 +5,7 @@
   "description": "OpenList 离线下载、云端整理、任务恢复与文件校验。",
   "owner": "KKKKeybird",
   "repo": "ani-rss-plugin-openlist",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "filename": "ani-rss-plugin-openlist.jar",
   "minVersion": "4.0.2",
   "homepage": "https://github.com/KKKKeybird/ani-rss-plugin-openlist",
@@ -15,7 +15,7 @@
   ],
   "params": {
     "tokenOnly": true,
-    "hint": "请配置保存位置，并在 OpenList 设置中配置临时目录。支持的离线服务取决于所选 Driver。",
+    "hint": "请配置保存位置，并在 OpenList 设置中配置临时目录。光鸭云盘需 OpenList v4.2.5 及以上，并设置 GuangYaPan 临时目录。支持的离线服务取决于所选 Driver。",
     "collectionHint": "OpenList 将下载完整种子，完成后按预览筛选、重命名并归档。排除文件保留在暂存目录，任务进度请在下载列表查看。",
     "fields": [
       {
@@ -60,6 +60,10 @@
           {
             "label": "PikPak",
             "value": "PikPak"
+          },
+          {
+            "label": "光鸭云盘",
+            "value": "GuangYaPan"
           }
         ]
       },

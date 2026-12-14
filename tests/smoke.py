@@ -47,7 +47,7 @@ class OpenList(BaseHTTPRequestHandler):
             data = {'id': self.path.split('=')[-1], 'state': 1, 'progress': 42, 'total_bytes': 100}
         elif self.path == '/api/fs/add_offline_download':
             job = json.loads(payload)
-            if job['tool'] == '123Pan':
+            if job['tool'] in ('123Pan', 'GuangYaPan'):
                 self.files[job['path']] = ['01.mkv']
             self.submissions.append(job)
             data = {'tasks': [{'id': 'collection'}]}
@@ -106,6 +106,8 @@ def exercise(directory, host, openlist_url, extended, dynamic, attempt):
             plugin_info, = [entry for entry in post('downloadPlugins') if entry['id'] == 'OpenList']
             assert [field['key'] for field in plugin_info['params']['fields']] == [
                 'openlistHost', 'openlistToken', 'openlistProvider', 'openlistTimeout', 'openlistRetries']
+            provider, = [field for field in plugin_info['params']['fields'] if field['key'] == 'openlistProvider']
+            assert {'label': '光鸭云盘', 'value': 'GuangYaPan'} in provider['options']
             fields = {'openlistHost': openlist_url, 'openlistToken': 'local-test',
                       'openlistProvider': '123Pan', 'openlistTimeout': 120, 'openlistRetries': 0}
             if attempt == 0:
@@ -157,7 +159,7 @@ def submit_ordinary(host, plugin, directory, port, dynamic):
     subprocess.run(['java', '-cp', classpath, str(source), f'http://127.0.0.1:{port}', str(dynamic).lower()],
                    env=dict(os.environ, CONFIG=str(directory / 'fixture')), cwd=directory, check=True, timeout=30)
     (directory / 'pom.xml').unlink()
-    assert [job['tool'] for job in OpenList.submissions] == ['123Pan']
+    assert [job['tool'] for job in OpenList.submissions] == ['GuangYaPan']
     assert OpenList.files['/anime/Archive'] == ['Test E01.mkv']
     OpenList.files['/anime/Archive'].clear()
     OpenList.submissions.clear()
@@ -170,7 +172,7 @@ def main():
     parser.add_argument('--plugin', type=Path, help='Omit to test the extended host with bundled plugin')
     parser.add_argument('--dynamic', action='store_true', help='Exercise the stock v4.0.3 dynamic form')
     args = parser.parse_args()
-    with tempfile.TemporaryDirectory(dir='/tmp') as temp, ThreadingHTTPServer(('127.0.0.1', 0), OpenList) as api:
+    with tempfile.TemporaryDirectory() as temp, ThreadingHTTPServer(('127.0.0.1', 0), OpenList) as api:
         openlist_url = f'http://127.0.0.1:{api.server_port}'
         threading.Thread(target=api.serve_forever, daemon=True).start()
         config = Path(temp) / 'config'
