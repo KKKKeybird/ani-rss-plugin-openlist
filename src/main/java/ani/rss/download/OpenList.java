@@ -15,6 +15,7 @@ import cn.hutool.core.thread.ThreadUtil;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.lang.Assert;
 import cn.hutool.core.util.ReUtil;
+import cn.hutool.core.util.ReflectUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 
@@ -29,6 +30,8 @@ import java.util.concurrent.ConcurrentHashMap;
 @Slf4j
 @Component
 public class OpenList implements BaseDownload {
+    private static final boolean COLLECTION_CONTEXT = ReflectUtil.hasField(TorrentsInfo.class, "collectionNotification")
+            && ReflectUtil.hasField(Ani.class, "collectionDownloadPath");
     private static final Config CONFIG = ConfigUtil.CONFIG;
     private static final Map<String, Long> PENDING_CHECK_LOGS = new ConcurrentHashMap<>();
 
@@ -74,8 +77,7 @@ public class OpenList implements BaseDownload {
         List<TorrentsInfo> result = new ArrayList<>();
         for (OpenListTaskStore.Task task : taskStore.list()) {
             // A stock host cannot acknowledge standalone collections. Preserve them for migration.
-            if (!task.getCollectionFiles().isEmpty()
-                    && !cn.hutool.core.util.ReflectUtil.hasField(TorrentsInfo.class, "collectionNotification")) {
+            if (!task.getCollectionFiles().isEmpty() && !COLLECTION_CONTEXT) {
                 continue;
             }
             String taskId = task.getId();
@@ -160,7 +162,7 @@ public class OpenList implements BaseDownload {
 
     // Optional host API. The stock 4.0.2 loader only requires BaseDownload.
     public boolean supportsCollections() {
-        return true;
+        return COLLECTION_CONTEXT;
     }
 
     public void downloadCollection(String name, File file, String path, List<Item> items,
