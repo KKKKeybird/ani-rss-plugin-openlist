@@ -12,14 +12,14 @@ import java.util.Map;
 class Ordinary {
     public static void main(String[] args) throws Exception {
         var config = ConfigUtil.CONFIG;
-        config.setDownloadToolType("OpenList").setDownloadToolUsername("123Pan")
+        config.setDownloadToolType("OpenList").setDownloadToolUsername("GuangYaPan")
                 .setDownloadToolHost(args[0]).setDownloadToolPassword("local-test")
                 .setRename(true).setDownloadPathTemplate("/anime/${title}");
         if (Boolean.parseBoolean(args[1])) {
             config.setDownloadToolHost("http://127.0.0.1:1").setDownloadToolPassword("obsolete-token")
                     .setDownloadToolUsername("obsolete-provider");
             config.getClass().getMethod("setDownloadPluginParams", Map.class).invoke(config,
-                    Map.of("openlistHost", args[0], "openlistToken", "local-test", "openlistProvider", "123Pan",
+                    Map.of("openlistHost", args[0], "openlistToken", "local-test", "openlistProvider", "GuangYaPan",
                             "openlistTimeout", 120, "openlistRetries", 0));
         }
         var downloader = (BaseDownload) Class.forName("ani.rss.download.OpenList").getConstructor().newInstance();
