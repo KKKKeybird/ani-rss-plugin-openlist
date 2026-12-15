@@ -1,0 +1,66 @@
+name: Release OpenList plugin
+
+on:
+  workflow_dispatch:
+    inputs:
+      notes:
+        description: Release notes to include above the artifact checksum
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-openlist-plugin
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Build and verify the plugin
+        env:
+          ANI_JAR: ${{ runner.temp }}/ani-rss.jar
+        run: |
+          set -euo pipefail
+          asset="$RUNNER_TEMP/ani-rss-plugin-openlist.jar"
+          bash ./build.sh "$asset"
+          unzip -p "$asset" plugin.json | cmp - src/main/resources/plugin.json
+          version=$(jq -er '.version | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))' src/main/resources/plugin.json)
+          python3 tests/smoke.py "$ANI_JAR" --plugin "$asset"
+          echo "RELEASE_TAG=v$version" >> "$GITHUB_ENV"
+
+      - name: Publish the plugin JAR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_NOTES: ${{ inputs.notes }}
+        run: |
+          set -euo pipefail
+          asset="$RUNNER_TEMP/ani-rss-plugin-openlist.jar"
+          notes="$RUNNER_TEMP/openlist-release-notes.md"
+          digest=$(sha256sum "$asset" | cut -d' ' -f1)
+          printf '%s\n\nSHA-256 `%s`\n' "$RELEASE_NOTES" "$digest" > "$notes"
+
+          existing=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,isDraft --jq             'map(select(.tagName == env.RELEASE_TAG)) | first // empty')
+          if [[ -n "$existing" ]]; then
+            gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY"               --json isDraft,targetCommitish --jq '.isDraft and .targetCommitish == env.GITHUB_SHA' | grep -qx true
+          else
+            gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft               --target "$GITHUB_SHA" --title "OpenList 插件 $RELEASE_TAG" --notes-file "$notes"
+          fi
+
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets                --jq '.assets[].name' | grep -Fx 'ani-rss-plugin-openlist.jar' >/dev/null; then
+            downloaded=$(mktemp -d)
+            gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY"               --pattern ani-rss-plugin-openlist.jar --dir "$downloaded"
+            cmp "$asset" "$downloaded/ani-rss-plugin-openlist.jar"
+          else
+            gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" "$asset"
+          fi
+          gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --notes-file "$notes" --draft=false --latest
