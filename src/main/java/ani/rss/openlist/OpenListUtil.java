@@ -16,6 +16,8 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import lombok.extern.slf4j.Slf4j;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.stream.Stream;
 
@@ -145,6 +147,35 @@ public class OpenListUtil {
                         "rename_objects", mapList
                 )))
                 .thenFunction(res -> success(res, "fs/batch_rename"));
+    }
+
+    public List<String> offlineTools(String path) {
+        String query = "public/offline_download_tools?path=" + URLEncoder.encode(path, StandardCharsets.UTF_8);
+        return getApi(query).thenFunction(response -> {
+            requireSuccess(response, "offline_download_tools");
+            JsonArray tools = GsonStatic.fromJson(response.body(), JsonObject.class).getAsJsonArray("data");
+            return tools.asList().stream().map(JsonElement::getAsString).distinct().toList();
+        });
+    }
+
+    public String nativeOfflineTool(String path) {
+        String provider = postApi("fs/get").body(GsonStatic.toJson(Map.of("path", path)))
+                .thenFunction(response -> {
+                    requireSuccess(response, "fs/get");
+                    JsonObject data = GsonStatic.fromJson(response.body(), JsonObject.class).getAsJsonObject("data");
+                    JsonElement value = data.get("provider");
+                    return value == null || value.isJsonNull() ? "" : value.getAsString();
+                });
+        String tool = switch (provider) {
+            case "115 Cloud", "115 Open", "123 Open", "123Pan", "PikPak",
+                    "Thunder", "ThunderX", "GuangYaPan", "ThunderBrowser" -> provider;
+            case "ThunderBrowserExpert" -> "ThunderBrowser";
+            default -> "";
+        };
+        if (tool.isEmpty() || !offlineTools(path).contains(tool)) {
+            throw new IllegalStateException("OpenList 无法为 " + path + " 自动选择可用的离线工具，请手动选择");
+        }
+        return tool;
     }
 
     /**

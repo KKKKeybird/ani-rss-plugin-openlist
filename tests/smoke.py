@@ -13,6 +13,7 @@ import time
 import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, urlparse
 from urllib.request import Request, urlopen
 
 
@@ -20,6 +21,7 @@ class OpenList(BaseHTTPRequestHandler):
     files = {'/anime/.ani-rss-openlist-old': ['01.mkv'], '/anime/Archive': []}
     submissions = []
     unexpected = []
+    offline_tools = ['SimpleHttp', 'GuangYaPan', 'PikPak']
 
     def log_message(self, *args):
         pass
@@ -29,6 +31,12 @@ class OpenList(BaseHTTPRequestHandler):
         data = {}
         if self.path == '/api/me':
             assert self.headers.get('Authorization') == 'local-test'
+        elif self.path == '/api/fs/get':
+            assert json.loads(payload)['path'] == '/anime/Archive'
+            data = {'provider': 'GuangYaPan'}
+        elif self.path.startswith('/api/public/offline_download_tools?'):
+            assert parse_qs(urlparse(self.path).query)['path'][0] in ('/anime/Archive', '/anime/')
+            data = self.offline_tools
         elif self.path == '/api/fs/list':
             names = self.files.get(json.loads(payload)['path'], [])
             data = {'content': [{'name': name, 'size': 100, 'is_dir': False} for name in names]}
@@ -67,7 +75,7 @@ class OpenList(BaseHTTPRequestHandler):
     do_GET = do_POST
 
 
-def exercise(directory, host, openlist_url, extended, dynamic, attempt):
+def exercise(directory, host, openlist_url, extended, dynamic, attempt, live_options):
     with socket.socket() as sock:
         sock.bind(('127.0.0.1', 0))
         port = sock.getsockname()[1]
@@ -98,6 +106,10 @@ def exercise(directory, host, openlist_url, extended, dynamic, attempt):
         config = post('config')
         assert config['downloadToolType'] == 'OpenList'
         post('downloadLoginTest', config)
+        if live_options:
+            tools = ['GuangYaPan', 'PikPak'] if attempt == 0 else ['PikPak']
+            OpenList.offline_tools = ['SimpleHttp', *tools]
+            assert post('downloadFieldOptions', config) == {'openlistProvider': OpenList.offline_tools}
         tasks = {task['id']: task for task in post('torrentsInfos')}
         assert tasks['active']['progress'] == 42, tasks
         assert tasks['archive']['progress'] == 100, tasks
@@ -107,17 +119,22 @@ def exercise(directory, host, openlist_url, extended, dynamic, attempt):
             assert [field['key'] for field in plugin_info['params']['fields']] == [
                 'openlistHost', 'openlistToken', 'openlistProvider', 'openlistTimeout', 'openlistRetries']
             provider, = [field for field in plugin_info['params']['fields'] if field['key'] == 'openlistProvider']
-            assert {'label': '光鸭云盘', 'value': 'GuangYaPan'} in provider['options']
+            assert provider['liveOptions'] == ['auto']
+            assert {'label': '自动识别', 'value': 'auto'} in provider['options']
+            assert {option['value'] for option in provider['options']} == {
+                'auto', '115 Open', '115 Cloud', '123 Open', '123Pan', 'PikPak', 'GuangYaPan',
+                'Thunder', 'ThunderX', 'ThunderBrowser', 'aria2', 'qBittorrent', 'Transmission', 'SimpleHttp'}
             fields = {'openlistHost': openlist_url, 'openlistToken': 'local-test',
                       'openlistProvider': '123Pan', 'openlistTimeout': 120, 'openlistRetries': 0}
+            saved_fields = {'OpenList': fields} if live_options else fields
             if attempt == 0:
-                config['downloadPluginParams'] = fields
+                config['downloadPluginParams'] = saved_fields
                 config['downloadToolHost'] = 'http://127.0.0.1:1'
                 config['downloadToolPassword'] = 'obsolete-token'
                 post('downloadLoginTest', config)
                 post('setConfig', config)
             else:
-                assert config['downloadPluginParams'] == fields
+                assert config['downloadPluginParams'] == saved_fields
         if extended:
             assert tasks['active']['startTime'] == 1000000
             assert post('downloadPlugins')['OpenList']['params']['fields'][0]['key'] == 'provider'
@@ -156,14 +173,16 @@ def submit_ordinary(host, plugin, directory, port, dynamic):
     (directory / 'pom.xml').write_text('<project><version>4.0.2</version></project>')
     classpath = os.pathsep.join(['BOOT-INF/classes', 'BOOT-INF/lib/*', str(plugin.resolve())])
     source = Path(__file__).resolve().with_name('Ordinary.java')
-    subprocess.run(['java', '-cp', classpath, str(source), f'http://127.0.0.1:{port}', str(dynamic).lower()],
-                   env=dict(os.environ, CONFIG=str(directory / 'fixture')), cwd=directory, check=True, timeout=30)
+    for provider in ('GuangYaPan', 'auto', 'default'):
+        subprocess.run(['java', '-cp', classpath, str(source), f'http://127.0.0.1:{port}',
+                        str(dynamic).lower(), provider],
+                       env=dict(os.environ, CONFIG=str(directory / provider)), cwd=directory, check=True, timeout=30)
+        assert [job['tool'] for job in OpenList.submissions] == ['GuangYaPan']
+        assert OpenList.files['/anime/Archive'] == ['Test E01.mkv']
+        OpenList.files['/anime/Archive'].clear()
+        OpenList.submissions.clear()
+        print(f'PASS ordinary submission ({provider}), rename, move and verification')
     (directory / 'pom.xml').unlink()
-    assert [job['tool'] for job in OpenList.submissions] == ['GuangYaPan']
-    assert OpenList.files['/anime/Archive'] == ['Test E01.mkv']
-    OpenList.files['/anime/Archive'].clear()
-    OpenList.submissions.clear()
-    print('PASS ordinary submission, rename, move and verification')
 
 
 def main():
@@ -171,6 +190,7 @@ def main():
     parser.add_argument('host', type=Path)
     parser.add_argument('--plugin', type=Path, help='Omit to test the extended host with bundled plugin')
     parser.add_argument('--dynamic', action='store_true', help='Exercise the stock v4.0.3 dynamic form')
+    parser.add_argument('--live-options', action='store_true', help='Exercise live choices on the ANI-RSS fork')
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as temp, ThreadingHTTPServer(('127.0.0.1', 0), OpenList) as api:
         openlist_url = f'http://127.0.0.1:{api.server_port}'
@@ -192,7 +212,7 @@ def main():
             'stagingPath': '/anime/.ani-rss-openlist-old', 'submittedAt': 1000000,
             'ordinaryFiles': [{'source': '01.mkv', 'target': 'Test E01.mkv', 'length': 100}]}]))
         for attempt in range(2):
-            exercise(Path(temp), args.host.resolve(), openlist_url, not args.plugin, args.dynamic, attempt)
+            exercise(Path(temp), args.host.resolve(), openlist_url, not args.plugin, args.dynamic, attempt, args.live_options)
         api.shutdown()
 
 

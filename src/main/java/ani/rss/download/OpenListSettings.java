@@ -9,6 +9,8 @@ import java.util.HashMap;
 import java.util.Map;
 
 record OpenListSettings(String host, String token, String provider, int timeout, long retries) {
+    static final String AUTO = "auto";
+
     static OpenListSettings from(Config config) {
         Map<?, ?> values = pluginParams(config);
         Map<?, ?> previous = values.get("OpenList") instanceof Map<?, ?> openList ? openList : Map.of();
@@ -32,7 +34,7 @@ record OpenListSettings(String host, String token, String provider, int timeout,
         String provider = string(fields, "openlistProvider", string(previous, "provider", legacyProvider));
         int timeout = number(fields.get("openlistTimeout"), number(previous.get("timeout"), legacyTimeout)).intValue();
         long retries = number(fields.get("openlistRetries"), number(previous.get("retries"), legacyRetries)).longValue();
-        return new OpenListSettings(host, token, StrUtil.blankToDefault(provider, "115 Open"), timeout, retries);
+        return new OpenListSettings(host, token, StrUtil.blankToDefault(provider, AUTO), timeout, retries);
     }
 
     private static Map<?, ?> pluginParams(Config config) {

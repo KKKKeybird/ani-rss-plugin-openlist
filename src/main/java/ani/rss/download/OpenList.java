@@ -71,6 +71,27 @@ public class OpenList implements BaseDownload {
     }
 
 
+    // Implements the options hook on hosts that support live downloader fields.
+    public Map<String, List<String>> downloadFieldOptions(Config config) {
+        OpenListSettings settings = OpenListSettings.from(config);
+        Assert.notBlank(settings.host(), "请先填写 OpenList 地址");
+        Assert.notBlank(settings.token(), "请先填写 OpenList Token");
+        String path = StrUtil.blankToDefault(config.getDownloadPathTemplate(), "/").replace('\\', '/');
+        path = ReUtil.replaceAll(path, "^[A-Za-z]:", "");
+        int template = path.indexOf("${");
+        if (template >= 0) {
+            path = path.substring(0, path.lastIndexOf('/', template) + 1);
+        }
+        List<String> tools = OpenListUtil.getInstance(settings.host(), settings.token())
+                .offlineTools(StrUtil.blankToDefault(path, "/"));
+        return Map.of("openlistProvider", tools);
+    }
+
+    private String offlineTool(String path) {
+        String provider = OpenListSettings.from(CONFIG).provider();
+        return OpenListSettings.AUTO.equals(provider) ? openListUtil.nativeOfflineTool(path) : provider;
+    }
+
     @Override
     public synchronized List<TorrentsInfo> getTorrentsInfos() {
         List<TorrentsInfo> result = new ArrayList<>();
@@ -186,9 +207,10 @@ public class OpenList implements BaseDownload {
         Assert.isFalse(taskStore.list().stream().anyMatch(task -> hash.equals(task.getHash())),
                 "OpenList 合集任务已存在，请先在下载列表中处理原任务");
         Assert.isTrue(openListUtil.mkdir(savePath), "OpenList 创建下载目录失败: {}", savePath);
+        String tool = offlineTool(savePath);
         String stage = (savePath.equals("/") ? "" : savePath) + "/.ani-rss-openlist-" + UUID.randomUUID();
         Assert.isTrue(openListUtil.mkdir(stage), "OpenList 创建暂存目录失败: {}", stage);
-        String tid = openListUtil.fsAddOfflineDownload(torrent.getMagnetUri(), stage, OpenListSettings.from(CONFIG).provider());
+        String tid = openListUtil.fsAddOfflineDownload(torrent.getMagnetUri(), stage, tool);
         taskStore.submitted(new OpenListTaskStore.Task().setId(tid).setHash(hash).setName(name)
                 .setCollectionNotification(ObjectUtil.clone(notificationSubject))
                 .setSavePath(savePath).setStagingPath(stage).setTags(new ArrayList<>(tags))
@@ -251,8 +273,9 @@ public class OpenList implements BaseDownload {
             if (tid == null) {
                 Assert.isTrue(openListUtil.mkdir(path), "OpenList 创建暂存目录失败: {}", path);
 
+                String tool = offlineTool(savePath);
                 try {
-                    tid = openListUtil.fsAddOfflineDownload(magnet, path, OpenListSettings.from(CONFIG).provider());
+                    tid = openListUtil.fsAddOfflineDownload(magnet, path, tool);
                     log.info("添加离线下载成功 {}", reName);
                 } catch (Exception e) {
                     log.error("添加离线下载失败 {}", reName);

@@ -22,3 +22,8 @@ jobs:
           curl --retry 3 -fsSL https://github.com/wushuo894/ani-rss/releases/download/v4.0.3/ani-rss.jar -o /tmp/ani-rss-4.0.3.jar
           echo '39385e26029422fdf175b6441c0710d2f79b699c5b0b4743738ed431b8f3c90a  /tmp/ani-rss-4.0.3.jar' | shasum -a 256 -c -
           python3 tests/smoke.py /tmp/ani-rss-4.0.3.jar --plugin /tmp/ani-rss-plugin-openlist.jar --dynamic
+      - name: Exercise the dynamic settings form API on ANI-RSS 4.0.4
+        run: |
+          curl --retry 3 -fsSL https://github.com/wushuo894/ani-rss/releases/download/v4.0.4/ani-rss.jar -o /tmp/ani-rss-4.0.4.jar
+          echo '999a9dba2f52f76a0861e613c6076a8adca453a23e0374564dd86c27cb528336  /tmp/ani-rss-4.0.4.jar' | shasum -a 256 -c -
+          python3 tests/smoke.py /tmp/ani-rss-4.0.4.jar --plugin /tmp/ani-rss-plugin-openlist.jar --dynamic

@@ -35,8 +35,15 @@
         "key": "openlistProvider",
         "label": "离线下载工具",
         "type": "select",
-        "desc": "未设置时沿用旧配置，新安装默认使用 115 开放平台。",
+        "desc": "新配置默认自动识别。支持实时选项的 ANI-RSS 会在展开时查询 OpenList。SimpleHttp 不支持 ANI-RSS 提交的磁力链接。",
+        "liveOptions": [
+          "auto"
+        ],
         "options": [
+          {
+            "label": "自动识别",
+            "value": "auto"
+          },
           {
             "label": "115 开放平台",
             "value": "115 Open"
@@ -64,6 +71,30 @@
           {
             "label": "光鸭云盘",
             "value": "GuangYaPan"
+          },
+          {
+            "label": "迅雷 X",
+            "value": "ThunderX"
+          },
+          {
+            "label": "迅雷浏览器",
+            "value": "ThunderBrowser"
+          },
+          {
+            "label": "aria2",
+            "value": "aria2"
+          },
+          {
+            "label": "qBittorrent",
+            "value": "qBittorrent"
+          },
+          {
+            "label": "Transmission",
+            "value": "Transmission"
+          },
+          {
+            "label": "SimpleHttp（仅 HTTP/HTTPS）",
+            "value": "SimpleHttp"
           }
         ]
       },

@@ -12,17 +12,23 @@ import java.util.Map;
 class Ordinary {
     public static void main(String[] args) throws Exception {
         var config = ConfigUtil.CONFIG;
-        config.setDownloadToolType("OpenList").setDownloadToolUsername("GuangYaPan")
+        String provider = "default".equals(args[2]) ? "" : args[2];
+        config.setDownloadToolType("OpenList").setDownloadToolUsername(provider)
                 .setDownloadToolHost(args[0]).setDownloadToolPassword("local-test")
                 .setRename(true).setDownloadPathTemplate("/anime/${title}");
         if (Boolean.parseBoolean(args[1])) {
             config.setDownloadToolHost("http://127.0.0.1:1").setDownloadToolPassword("obsolete-token")
-                    .setDownloadToolUsername("obsolete-provider");
+                    .setDownloadToolUsername(provider.isEmpty() ? "" : "obsolete-provider");
             config.getClass().getMethod("setDownloadPluginParams", Map.class).invoke(config,
-                    Map.of("openlistHost", args[0], "openlistToken", "local-test", "openlistProvider", "GuangYaPan",
+                    Map.of("openlistHost", args[0], "openlistToken", "local-test", "openlistProvider", provider,
                             "openlistTimeout", 120, "openlistRetries", 0));
         }
         var downloader = (BaseDownload) Class.forName("ani.rss.download.OpenList").getConstructor().newInstance();
+        var options = downloader.getClass().getMethod("downloadFieldOptions", config.getClass())
+                .invoke(downloader, config);
+        if (!Map.of("openlistProvider", List.of("SimpleHttp", "GuangYaPan", "PikPak")).equals(options)) {
+            throw new AssertionError("Unexpected live options: " + options);
+        }
         var torrent = Files.writeString(Path.of("episode.torrent"),
                 "d4:infod6:lengthi100e4:name6:01.mkv6:pieces20:00000000000000000000ee");
         var ani = new Ani().setTitle("Test").setCustomTagsEnable(false);
