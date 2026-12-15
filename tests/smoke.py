@@ -90,12 +90,14 @@ def exercise(directory, host, openlist_url, extended, dynamic, attempt, live_opt
 
     log = directory / 'host.log'
     with log.open('w') as output:
-        process = subprocess.Popen(['java', '-jar', host, '--server.address=127.0.0.1', f'--server.port={port}'],
+        jvm_options = ['-Dopenlist.timeout=91', '-Dopenlist.retries=7'] if dynamic and not live_options else []
+        process = subprocess.Popen(['java', *jvm_options, '-jar', host, '--server.address=127.0.0.1',
+                                    f'--server.port={port}'],
                                    cwd=directory, env=dict(os.environ, CONFIG=str(directory / 'config')),
                                    stdout=output, stderr=subprocess.STDOUT)
     try:
         for _ in range(150):
-            if '下载工具 OpenList' in log.read_text():
+            if 'version ' in log.read_text():
                 break
             if process.poll() is not None:
                 raise RuntimeError('Host exited during startup')
@@ -118,6 +120,8 @@ def exercise(directory, host, openlist_url, extended, dynamic, attempt, live_opt
             plugin_info, = [entry for entry in post('downloadPlugins') if entry['id'] == 'OpenList']
             assert [field['key'] for field in plugin_info['params']['fields']] == [
                 'openlistHost', 'openlistToken', 'openlistProvider', 'openlistTimeout', 'openlistRetries']
+            defaults = {field['key']: field['default'] for field in plugin_info['params']['fields'] if 'default' in field}
+            assert defaults == {'openlistProvider': 'auto', 'openlistTimeout': 60, 'openlistRetries': 5}
             provider, = [field for field in plugin_info['params']['fields'] if field['key'] == 'openlistProvider']
             assert provider['liveOptions'] == ['auto']
             assert {'label': '自动识别', 'value': 'auto'} in provider['options']
@@ -128,6 +132,16 @@ def exercise(directory, host, openlist_url, extended, dynamic, attempt, live_opt
                       'openlistProvider': '123Pan', 'openlistTimeout': 120, 'openlistRetries': 0}
             saved_fields = {'OpenList': fields} if live_options else fields
             if attempt == 0:
+                if not live_options:
+                    # Reproduce the stock form's default-fill and save round trip.
+                    params = config['downloadPluginParams']
+                    for key, default in defaults.items():
+                        params.setdefault(key, default)
+                    expected = {'openlistProvider': '115 Open', 'openlistTimeout': 91, 'openlistRetries': 7}
+                    assert {key: params[key] for key in defaults} == expected, params
+                    post('setConfig', config)
+                    config = post('config')
+                    assert {key: config['downloadPluginParams'][key] for key in defaults} == expected
                 config['downloadPluginParams'] = saved_fields
                 config['downloadToolHost'] = 'http://127.0.0.1:1'
                 config['downloadToolPassword'] = 'obsolete-token'

@@ -20,6 +20,10 @@ import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.ApplicationListener;
+import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.stereotype.Component;
 
 import java.io.File;
@@ -49,6 +53,13 @@ public class OpenList implements BaseDownload {
     private final OpenListTaskStore taskStore = new OpenListTaskStore(
             new File(ConfigUtil.getConfigDir(), "cache/openlist-tasks.json"));
     private final Set<String> deletingTasks = ConcurrentHashMap.newKeySet();
+
+    @Autowired
+    void registerSettingsMigration(ConfigurableApplicationContext context) {
+        // The plugin is registered during startup, before the host loads the saved config.
+        context.addApplicationListener((ApplicationListener<ApplicationReadyEvent>) event ->
+                OpenListSettings.migrateStockFormDefaults(CONFIG));
+    }
 
     @Override
     public Boolean login(Boolean test, Config config) {

@@ -5,7 +5,7 @@
   "description": "OpenList 离线下载、云端整理、任务恢复与文件校验。",
   "owner": "KKKKeybird",
   "repo": "ani-rss-plugin-openlist",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "filename": "ani-rss-plugin-openlist.jar",
   "minVersion": "4.0.2",
   "homepage": "https://github.com/KKKKeybird/ani-rss-plugin-openlist",
@@ -35,6 +35,7 @@
         "key": "openlistProvider",
         "label": "离线下载工具",
         "type": "select",
+        "default": "auto",
         "desc": "新配置默认自动识别。支持实时选项的 ANI-RSS 会在展开时查询 OpenList。SimpleHttp 不支持 ANI-RSS 提交的磁力链接。",
         "liveOptions": [
           "auto"
@@ -102,6 +103,7 @@
         "key": "openlistTimeout",
         "label": "离线超时（分钟）",
         "type": "number",
+        "default": 60,
         "desc": "默认 60 分钟。",
         "min": 1
       },
@@ -109,6 +111,7 @@
         "key": "openlistRetries",
         "label": "离线任务重试次数（-1 为持续重试）",
         "type": "number",
+        "default": 5,
         "desc": "默认重试 5 次。",
         "min": -1
       }

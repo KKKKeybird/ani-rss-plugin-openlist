@@ -6,10 +6,40 @@ import cn.hutool.core.util.ReflectUtil;
 import cn.hutool.core.util.StrUtil;
 
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 record OpenListSettings(String host, String token, String provider, int timeout, long retries) {
     static final String AUTO = "auto";
+
+    static void migrateStockFormDefaults(Config config) {
+        // The fork hydrates legacy values in its own settings form.
+        if (!ReflectUtil.hasField(Config.class, "downloadPluginParams")
+                || ReflectUtil.hasField(Config.class, "openListDownloadTimeout")) {
+            return;
+        }
+        Map<?, ?> values = pluginParams(config);
+        Map<?, ?> previous = values.get("OpenList") instanceof Map<?, ?> openList ? openList : Map.of();
+        Map<Object, Object> migrated = new LinkedHashMap<>(values);
+        String legacyProvider = "OpenList".equals(config.getDownloadToolType()) ? config.getDownloadToolUsername() : null;
+        String provider = string(previous, "openlistProvider", string(previous, "provider", legacyProvider));
+        if (StrUtil.isNotBlank(provider)) {
+            migrated.putIfAbsent("openlistProvider", provider);
+        }
+        putLegacyNumber(migrated, "openlistTimeout",
+                number(previous.get("openlistTimeout"), number(previous.get("timeout"), Integer.getInteger("openlist.timeout"))));
+        putLegacyNumber(migrated, "openlistRetries",
+                number(previous.get("openlistRetries"), number(previous.get("retries"), Long.getLong("openlist.retries"))));
+        if (!migrated.equals(values)) {
+            ReflectUtil.setFieldValue(config, "downloadPluginParams", migrated);
+        }
+    }
+
+    private static void putLegacyNumber(Map<Object, Object> fields, String key, Number value) {
+        if (value != null) {
+            fields.putIfAbsent(key, value);
+        }
+    }
 
     static OpenListSettings from(Config config) {
         Map<?, ?> values = pluginParams(config);
