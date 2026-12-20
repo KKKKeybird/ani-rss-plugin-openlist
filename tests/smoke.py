@@ -203,7 +203,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('host', type=Path)
     parser.add_argument('--plugin', type=Path, help='Omit to test the extended host with bundled plugin')
-    parser.add_argument('--dynamic', action='store_true', help='Exercise the stock v4.0.3 dynamic form')
+    parser.add_argument('--dynamic', action='store_true', help='Exercise the stock v4.0.3+ dynamic form')
     parser.add_argument('--live-options', action='store_true', help='Exercise live choices on the ANI-RSS fork')
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as temp, ThreadingHTTPServer(('127.0.0.1', 0), OpenList) as api:

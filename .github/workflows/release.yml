@@ -35,7 +35,7 @@ jobs:
           bash ./build.sh "$asset"
           unzip -p "$asset" plugin.json | cmp - src/main/resources/plugin.json
           version=$(jq -er '.version | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))' src/main/resources/plugin.json)
-          python3 tests/smoke.py "$ANI_JAR" --plugin "$asset"
+          python3 tests/smoke.py "$ANI_JAR" --plugin "$asset" --dynamic
           echo "RELEASE_TAG=v$version" >> "$GITHUB_ENV"
 
       - name: Publish the plugin JAR

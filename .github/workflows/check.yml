@@ -11,19 +11,19 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-      - name: Build against the official binary and exercise the plugin
+      - name: Build against ANI-RSS 4.1.0 and exercise the plugin
         env:
           ANI_JAR: /tmp/ani-rss.jar
         run: |
           ./build.sh
-          python3 tests/smoke.py "$ANI_JAR" --plugin /tmp/ani-rss-plugin-openlist.jar
-      - name: Exercise the dynamic settings form API on ANI-RSS 4.0.3
+          python3 tests/smoke.py "$ANI_JAR" --plugin /tmp/ani-rss-plugin-openlist.jar --dynamic
+      - name: Exercise the dynamic settings form API on ANI-RSS 4.0.8
         run: |
-          curl --retry 3 -fsSL https://github.com/wushuo894/ani-rss/releases/download/v4.0.3/ani-rss.jar -o /tmp/ani-rss-4.0.3.jar
-          echo '39385e26029422fdf175b6441c0710d2f79b699c5b0b4743738ed431b8f3c90a  /tmp/ani-rss-4.0.3.jar' | shasum -a 256 -c -
-          python3 tests/smoke.py /tmp/ani-rss-4.0.3.jar --plugin /tmp/ani-rss-plugin-openlist.jar --dynamic
-      - name: Exercise the dynamic settings form API on ANI-RSS 4.0.4
+          curl --retry 3 -fsSL https://github.com/wushuo894/ani-rss/releases/download/v4.0.8/ani-rss.jar -o /tmp/ani-rss-4.0.8.jar
+          echo 'd350e0351bbb5da591fa7dc69508b6fb3c902f2a602e7e24f36a335c43bc544d  /tmp/ani-rss-4.0.8.jar' | shasum -a 256 -c -
+          python3 tests/smoke.py /tmp/ani-rss-4.0.8.jar --plugin /tmp/ani-rss-plugin-openlist.jar --dynamic
+      - name: Exercise the dynamic settings form API on ANI-RSS 4.0.9
         run: |
-          curl --retry 3 -fsSL https://github.com/wushuo894/ani-rss/releases/download/v4.0.4/ani-rss.jar -o /tmp/ani-rss-4.0.4.jar
-          echo '999a9dba2f52f76a0861e613c6076a8adca453a23e0374564dd86c27cb528336  /tmp/ani-rss-4.0.4.jar' | shasum -a 256 -c -
-          python3 tests/smoke.py /tmp/ani-rss-4.0.4.jar --plugin /tmp/ani-rss-plugin-openlist.jar --dynamic
+          curl --retry 3 -fsSL https://github.com/wushuo894/ani-rss/releases/download/v4.0.9/ani-rss.jar -o /tmp/ani-rss-4.0.9.jar
+          echo '2ed2e64ef99e279273ab082d218f8ae4d3d8f88268661b94fc4459e8b0cc19c3  /tmp/ani-rss-4.0.9.jar' | shasum -a 256 -c -
+          python3 tests/smoke.py /tmp/ani-rss-4.0.9.jar --plugin /tmp/ani-rss-plugin-openlist.jar --dynamic

@@ -5,7 +5,7 @@
   "description": "OpenList 离线下载、云端整理、任务恢复与文件校验。",
   "owner": "KKKKeybird",
   "repo": "ani-rss-plugin-openlist",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "filename": "ani-rss-plugin-openlist.jar",
   "minVersion": "4.0.2",
   "homepage": "https://github.com/KKKKeybird/ani-rss-plugin-openlist",

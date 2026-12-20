@@ -1,8 +1,6 @@
 package ani.rss.openlist;
 
 import ani.rss.commons.GsonStatic;
-import ani.rss.config.OpenListConfig;
-import ani.rss.entity.OpenListFileInfo;
 import ani.rss.entity.OpenListTaskInfo;
 import ani.rss.entity.web.Header;
 import ani.rss.util.basic.HttpReq;

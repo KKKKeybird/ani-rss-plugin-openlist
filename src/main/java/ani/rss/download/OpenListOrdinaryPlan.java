@@ -1,6 +1,7 @@
 package ani.rss.download;
 
 import ani.rss.commons.FileUtils;
+import ani.rss.openlist.OpenListFileInfo;
 import ani.rss.openlist.TorrentMetadata;
 
 import java.io.File;
@@ -37,7 +38,7 @@ final class OpenListOrdinaryPlan {
         return entries;
     }
 
-    static boolean ready(OpenListTaskStore.Task task, List<ani.rss.entity.OpenListFileInfo> staged) {
+    static boolean ready(OpenListTaskStore.Task task, List<OpenListFileInfo> staged) {
         var entries = OpenListCollectionOrganizer.entries(task);
         if (entries.isEmpty()) return false;
         if (task.isCollectionPlanned()) return true; // The organizer verifies partial moves and renames.
@@ -45,7 +46,7 @@ final class OpenListOrdinaryPlan {
     }
 
     static long matches(OpenListTaskStore.Task task, OpenListTaskStore.CollectionFile entry,
-                        List<ani.rss.entity.OpenListFileInfo> staged) {
+                        List<OpenListFileInfo> staged) {
         return staged.stream().filter(file -> {
             String path = file.getPath() + "/" + file.getName();
             String prefix = task.getStagingPath() + "/";
