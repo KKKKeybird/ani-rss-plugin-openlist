@@ -13,8 +13,8 @@ fetch() {
 }
 host=${ANI_JAR:-$build/ani-rss.jar}
 lombok=${LOMBOK_JAR:-$build/lombok.jar}
-fetch "$host" https://github.com/wushuo894/ani-rss/releases/download/v4.0.2/ani-rss.jar \
-    c00d446537e6ea5aa13fb3d1025acf83b386fcd161268dabf57a75faf8933e66
+fetch "$host" https://github.com/wushuo894/ani-rss/releases/download/v4.1.0/ani-rss.jar \
+    d12f2d4ad65541cf6c5378f1b06abd6b1c7f50af1baab51ec6d62b05018e7f6c
 fetch "$lombok" https://repo.maven.apache.org/maven2/org/projectlombok/lombok/1.18.48/lombok-1.18.48.jar \
     85477a4655ebb2c074a9099cfb749be454449fee564d4282610df1b85f7c508b
 unzip -q "$host" 'BOOT-INF/classes/*' 'BOOT-INF/lib/*' -d "$build"

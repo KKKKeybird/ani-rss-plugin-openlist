@@ -5,7 +5,7 @@
 ## 在官方版安装
 
 1. 从 [Releases](https://github.com/KKKKeybird/ani-rss-plugin-openlist/releases) 下载 `ani-rss-plugin-openlist.jar`，在「设置 → 插件」上传并重启。也可将 JAR 放进配置目录的 `plugins/`，同一插件只保留一份。
-2. 官方 v4.0.3 在「下载设置 → OpenList」显示专用表单。填写 OpenList 服务根地址和 Token，选择离线下载工具，并按需调整超时和重试。升级后表单中留空的参数继续沿用旧配置。官方 v4.0.2 使用通用的地址、用户名和密码栏，其中用户名填写离线工具，密码填写 Token。
+2. 官方 v4.0.3 及以上（含 v4.1.0）在「下载设置 → OpenList」显示专用表单。填写 OpenList 服务根地址和 Token，选择离线下载工具，并按需调整超时和重试。升级后表单中留空的参数继续沿用旧配置。官方 v4.0.2 使用通用的地址、用户名和密码栏，其中用户名填写离线工具，密码填写 Token。
 3. 配置云盘保存路径和 OpenList 临时目录，测试连接并保存。新安装默认按保存路径自动识别离线工具，离线超时 60 分钟，重试 5 次。官方 v4.0.2 可在 Java 启动参数 `-jar` 之前设置 `-Dopenlist.timeout=120 -Dopenlist.retries=8`。重试填 `-1` 表示持续重试至超时。
 
 支持动态表单的版本会预填这三个默认值。升级时，已保存的插件设置优先；官方版会在启动时回填旧配置的离线工具及已有的 JVM 超时、重试参数，再由表单补齐缺省值。
@@ -29,7 +29,7 @@
 ```sh
 export ANI_JAR=/tmp/ani-rss.jar
 ./build.sh
-python3 tests/smoke.py "$ANI_JAR" --plugin /tmp/ani-rss-plugin-openlist.jar
+python3 tests/smoke.py "$ANI_JAR" --plugin /tmp/ani-rss-plugin-openlist.jar --dynamic
 ```
 
-验证官方 v4.0.3 的动态表单时，把测试命令中的主程序 JAR 换成 v4.0.3，并加上 `--dynamic`。测试使用本机模拟 OpenList，验证普通下载提交、重命名、移动、任务进度和重启恢复。验证增强版时运行 `python3 tests/smoke.py /path/to/extended/ani-rss.jar`，额外覆盖首次安装、旧配置迁移、动态参数、合集及保留文件删除。原有业务回归保留在增强版仓库并针对同一发布 JAR 运行。
+`build.sh` 默认基于官方 v4.1.0 编译以保证不依赖主程序已移除的 OpenList 内置类；验证旧版兼容时可将 `ANI_JAR` 换为对应官方 JAR（例如 v4.0.8/v4.0.9）并运行 `tests/smoke.py ... --dynamic`。测试使用本机模拟 OpenList，验证普通下载提交、重命名、移动、任务进度和重启恢复。验证增强版时运行 `python3 tests/smoke.py /path/to/extended/ani-rss.jar`，额外覆盖首次安装、旧配置迁移、动态参数、合集及保留文件删除。原有业务回归保留在增强版仓库并针对同一发布 JAR 运行。

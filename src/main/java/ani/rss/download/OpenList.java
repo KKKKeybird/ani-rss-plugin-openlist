@@ -2,13 +2,14 @@ package ani.rss.download;
 
 import ani.rss.commons.ExceptionUtils;
 import ani.rss.commons.FileUtils;
-import ani.rss.config.OpenListConfig;
 import ani.rss.entity.*;
 import ani.rss.entity.torrent.TorrentsInfo;
 import ani.rss.enums.TorrentsStateEnum;
 import ani.rss.enums.TorrentsTagEnum;
 import ani.rss.util.other.ConfigUtil;
 import ani.rss.openlist.OpenListUtil;
+import ani.rss.openlist.OpenListConfig;
+import ani.rss.openlist.OpenListFileInfo;
 import ani.rss.util.other.TorrentUtil;
 import ani.rss.openlist.TorrentMetadata;
 import cn.hutool.core.thread.ThreadUtil;
